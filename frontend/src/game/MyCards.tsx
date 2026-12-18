@@ -11,12 +11,12 @@ function MyCards(props: {
   setCards: React.Dispatch<React.SetStateAction<Card[]>>;
 }) {
   const [showColorPicker, setShowColorPicker] = useState<boolean>(false);
-  let currentCard: Card;
-  let currnetColor: Color = "black";
+  const [currentCard, setCurrentCard] = useState<Card | undefined>(undefined);
+  const [currnetColor, setCurrnetColor] = useState<string>("black");
 
   function handleUseCard(card: Card) {
-    currentCard = card;
-    currnetColor = card.color;
+    setCurrentCard(card);
+    setCurrnetColor(card.color);
     if (card.askForColor) {
       setShowColorPicker(true);
     } else {
@@ -25,16 +25,18 @@ function MyCards(props: {
   }
 
   function emitUseCard() {
-    console.log(currentCard);
+    console.log(currentCard, currnetColor);
     socket.emit(
       "useCard",
       props.roomKey,
-      currentCard.id,
+      currentCard?.id,
       currnetColor,
       (response: ResponseEmit) => {
         if (response.succes) {
           console.log(response.message);
-          props.setCards((prev) => prev.filter((c) => c.id !== currentCard.id));
+          props.setCards((prev) =>
+            prev.filter((c) => c.id !== currentCard?.id),
+          );
         } else {
           console.log(response.message);
         }
@@ -50,6 +52,7 @@ function MyCards(props: {
   useEffect(() => {
     socket.on("myHand", (response: ResponseMyHand) => {
       props.setCards(response.cards);
+      console.log(response.cards);
     });
   }, []);
 
@@ -59,7 +62,7 @@ function MyCards(props: {
       {showColorPicker && (
         <ColorPicker
           onDecision={(ChosenColor: Color) => {
-            currnetColor = ChosenColor;
+            setCurrnetColor(ChosenColor);
             emitUseCard();
             setShowColorPicker(false);
           }}

@@ -101,7 +101,7 @@ export class PlusFour extends BlackCard {
   askForColor = true;
   symbol = "+4";
   name = "plus four";
-  numberCards = 2;
+  numberCards = 4;
   PlayMe(game: Game) {
     this.color = game.currentCardColor;
     game.cardPool += this.numberCards;
