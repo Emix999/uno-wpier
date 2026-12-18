@@ -76,10 +76,7 @@ export class Game {
       this.givePlusesPenalty(socket);
       return;
     }
-    if (this.cardPoolFromThatTurn < this.numberToDeflect) {
-      console.log("Nie możesz tak sobie uciekać");
-      return;
-    }
+    if (this.cardPoolFromThatTurn < this.numberToDeflect) return;
 
     let card = this.gameDeck[this.gameDeck.length - 1];
     this.gameDeck.pop();
@@ -101,10 +98,7 @@ export class Game {
       this.givePlusesPenalty(socket);
       return;
     }
-    if (this.cardPoolFromThatTurn < this.numberToDeflect) {
-      console.log("Nie możesz tak sobie uciekać");
-      return;
-    }
+    if (this.cardPoolFromThatTurn < this.numberToDeflect) return;
 
     console.log(this.players[this.currentPlayer].hand.size);
     if (this.players[this.currentPlayer].hand.size === 0) {
@@ -140,27 +134,32 @@ export class Game {
     color: Color,
     callback: (response: ResponseEmit) => void,
   ) {
-    if (this.isDoingThisLegal(socket) && this.isActionCount()) {
-      let card = this.players[this.currentPlayer].hand.get(cardId);
-      // taki semi-tymczasowy warunek
-      if (
-        card?.canYouPlayMe(this.cardOnTop) ||
-        (card?.name.includes("plus") &&
-          this.numberToDeflect &&
-          this.cardPoolFromThatTurn < this.numberToDeflect)
-      ) {
-        this.players[this.currentPlayer].hand.delete(cardId);
-        callback({ succes: true, message: "card used succesfully" });
-        //to się dzieje już po czekach na to czy można zagrać kartę
+    if (!this.isDoingThisLegal(socket) || !this.isActionCount()) {
+      return;
+    }
 
-        this.currentCardColor = color;
-        this.createEffectOfCard(card);
-        this.cardOnTop = card;
-        io.to(this.key).emit("deckUpdate", this.cardOnTop);
-        this.actionsThisTurn++;
-      } else {
-        callback({ succes: false, message: "card using error" });
-      }
+    let card = this.players[this.currentPlayer].hand.get(cardId);
+
+    if (this.numberToDeflect && !card?.name.includes("plus")) return;
+
+    // taki semi-tymczasowy warunek
+    if (
+      card?.canYouPlayMe(this.cardOnTop) ||
+      (card?.name.includes("plus") &&
+        this.numberToDeflect &&
+        this.cardPoolFromThatTurn < this.numberToDeflect)
+    ) {
+      this.players[this.currentPlayer].hand.delete(cardId);
+      callback({ succes: true, message: "card used succesfully" });
+      //to się dzieje już po czekach na to czy można zagrać kartę
+
+      this.currentCardColor = color;
+      this.createEffectOfCard(card);
+      this.cardOnTop = card;
+      io.to(this.key).emit("deckUpdate", this.cardOnTop);
+      this.actionsThisTurn++;
+    } else {
+      callback({ succes: false, message: "card using error" });
     }
   }
 
@@ -217,7 +216,7 @@ export class Game {
   }
 
   sendAllPlayersHand(socket: Socket) {
-    console.log(this.players[this.hostIndex].socket === socket);
+    // zakomentowałem ten warunek bo on czasami losowo psuje grę
     if (this.isGameStarted && this.players[this.hostIndex].socket == socket) {
       for (let p of this.players) {
         console.log("wysyłam karty do każdego gracza");
