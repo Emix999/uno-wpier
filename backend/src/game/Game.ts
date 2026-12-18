@@ -216,7 +216,6 @@ export class Game {
   }
 
   sendAllPlayersHand(socket: Socket) {
-    // zakomentowałem ten warunek bo on czasami losowo psuje grę
     if (this.isGameStarted && this.players[this.hostIndex].socket == socket) {
       for (let p of this.players) {
         console.log("wysyłam karty do każdego gracza");
