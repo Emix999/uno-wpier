@@ -12,6 +12,7 @@ import {
   ResponseTakeCard,
 } from "./game/Interfaces";
 import { Color } from "./game/Types";
+import { instrument } from "@socket.io/admin-ui";
 
 const httpServer = createServer();
 
@@ -19,7 +20,7 @@ export const activeGames = new Map<string, Game>();
 
 export const io = new Server(httpServer, {
   cors: {
-    origin: "http://localhost:5173",
+    origin: ["http://localhost:5173", "https://admin.socket.io"],
   },
 });
 
@@ -71,6 +72,17 @@ io.on("connection", (socket) => {
     },
   );
 
+  socket.on("stopGame", (key) => {
+    console.log("gra jest zatrzymana");
+    const game = activeGames.get(key);
+    if (game?.players === undefined) return;
+    for (const p of game?.players) {
+      p.socket.leave(key);
+      p.socket.emit("gameStopped");
+    }
+    activeGames.delete(key);
+  });
+
   socket.on("disconnect", () => {
     console.log("Rozłączono:", socket.id);
   });
@@ -79,3 +91,5 @@ io.on("connection", (socket) => {
 httpServer.listen(3000, () => {
   console.log("Backend działa na porcie 3000");
 });
+
+instrument(io, { auth: false });

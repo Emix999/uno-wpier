@@ -20,23 +20,21 @@ function MyCards(props: {
     if (card.askForColor) {
       setShowColorPicker(true);
     } else {
-      emitUseCard();
+      emitUseCard(card, card.color);
     }
   }
 
-  function emitUseCard() {
-    console.log(currentCard, currnetColor);
+  function emitUseCard(card: Card | undefined, color: string) {
+    console.log(card, color);
     socket.emit(
       "useCard",
       props.roomKey,
-      currentCard?.id,
-      currnetColor,
+      card?.id,
+      color,
       (response: ResponseEmit) => {
         if (response.succes) {
           console.log(response.message);
-          props.setCards((prev) =>
-            prev.filter((c) => c.id !== currentCard?.id),
-          );
+          props.setCards((prev) => prev.filter((c) => c.id !== card?.id));
         } else {
           console.log(response.message);
         }
@@ -63,7 +61,7 @@ function MyCards(props: {
         <ColorPicker
           onDecision={(ChosenColor: Color) => {
             setCurrnetColor(ChosenColor);
-            emitUseCard();
+            emitUseCard(currentCard, ChosenColor);
             setShowColorPicker(false);
           }}
         />

@@ -90,6 +90,7 @@ export class Game {
   }
 
   endTurn(socket: Socket) {
+    console.log(this.isDoingThisLegal(socket), socket.id);
     if (!this.isDoingThisLegal(socket)) {
       return;
     }
@@ -98,7 +99,10 @@ export class Game {
       this.givePlusesPenalty(socket);
       return;
     }
-    if (this.cardPoolFromThatTurn < this.numberToDeflect) return;
+    if (this.cardPoolFromThatTurn < this.numberToDeflect) {
+      console.log("nie można tak, konwencja genewska tego zakazuje");
+      return;
+    }
 
     console.log(this.players[this.currentPlayer].hand.size);
     if (this.players[this.currentPlayer].hand.size === 0) {
@@ -134,7 +138,10 @@ export class Game {
     color: Color,
     callback: (response: ResponseEmit) => void,
   ) {
-    if (!this.isDoingThisLegal(socket) || !this.isActionCount()) {
+    if (
+      !this.isDoingThisLegal(socket) ||
+      (!this.isActionCount() && !this.numberToDeflect)
+    ) {
       return;
     }
 
@@ -184,6 +191,7 @@ export class Game {
     }
     this.sendPlayersHand(socket);
     this.cardPool = 0;
+    this.numberToDeflect = 0;
     this.endTurn(socket);
   }
 
@@ -216,10 +224,18 @@ export class Game {
   }
 
   sendAllPlayersHand(socket: Socket) {
-    if (this.isGameStarted && this.players[this.hostIndex].socket == socket) {
+    console.log(
+      this.players[this.hostIndex].socket.id,
+      this.players[1].socket.id,
+      socket.id,
+    );
+    if (
+      this.isGameStarted /*&& this.players[this.hostIndex].socket === socket*/
+    ) {
       for (let p of this.players) {
         console.log("wysyłam karty do każdego gracza");
         const hand = [...p.hand.values()];
+        console.log("to się dzieje");
         p.socket.emit("myHand", {
           succes: true,
           message: "Succesfully got hands of players",
@@ -230,7 +246,7 @@ export class Game {
   }
 
   startGame(socket: Socket) {
-    if (this.players[this.hostIndex].socket.id == socket.id) {
+    if (this.players[this.hostIndex].socket.id === socket.id) {
       this.shuffleDeck();
       this.cardOnTop = this.gameDeck[this.gameDeck.length - 1];
       io.to(this.key).emit("startingGame", this.cardOnTop);

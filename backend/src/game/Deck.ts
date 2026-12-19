@@ -1,4 +1,21 @@
-import {One, Card, Zero, Eight, Five, Four, Nine, Seven, Six, Three, Two, ChangeColor, PlusFour, PlusTwo, Reverse, Skip} from "./Cards"
+import {
+  One,
+  Card,
+  Zero,
+  Eight,
+  Five,
+  Four,
+  Nine,
+  Seven,
+  Six,
+  Three,
+  Two,
+  ChangeColor,
+  PlusFour,
+  PlusTwo,
+  Reverse,
+  Skip,
+} from "./Cards";
 export const deck: Card[] = [];
 const usedCards: Card[] = [];
 
@@ -131,24 +148,20 @@ deck.push(new ChangeColor());
 deck.push(new ChangeColor());
 */
 
-
-
-
 //To służy do testów
 
 deck.push(new ChangeColor());
 deck.push(new ChangeColor());
 
-
 deck.push(new PlusFour());
 deck.push(new PlusFour());
-
+deck.push(new PlusFour());
+deck.push(new PlusFour());
 
 deck.push(new PlusTwo("yellow"));
 deck.push(new PlusTwo("blue"));
 deck.push(new PlusTwo("yellow"));
 deck.push(new PlusTwo("blue"));
-
 
 deck.push(new Eight("yellow"));
 deck.push(new Eight("blue"));
