@@ -52,6 +52,9 @@ function MyCards(props: {
       props.setCards(response.cards);
       console.log(response.cards);
     });
+    return () => {
+      socket.off("myHand");
+    };
   }, []);
 
   return (

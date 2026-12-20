@@ -76,7 +76,10 @@ export class Game {
       this.givePlusesPenalty(socket);
       return;
     }
-    if (this.cardPoolFromThatTurn < this.numberToDeflect) return;
+    if (this.cardPoolFromThatTurn < this.numberToDeflect) {
+      console.log("nie można tak, konwencja genewska tego zakazuje");
+      return;
+    }
 
     let card = this.gameDeck[this.gameDeck.length - 1];
     this.gameDeck.pop();
@@ -132,42 +135,34 @@ export class Game {
     });
   }
 
+  canYouPlayACard(socket: Socket, card: Card | undefined) {
+    return this.isDoingThisLegal(socket) && !this.numberToDeflect
+      ? (card?.color === "black" || card?.color === this.currentCardColor) &&
+          this.isActionCount()
+      : card?.numberCards && this.cardPoolFromThatTurn < this.numberToDeflect;
+  }
+
   useCard(
     socket: Socket,
     cardId: number,
     color: Color,
     callback: (response: ResponseEmit) => void,
   ) {
-    if (
-      !this.isDoingThisLegal(socket) ||
-      (!this.isActionCount() && !this.numberToDeflect)
-    ) {
-      return;
-    }
-
     let card = this.players[this.currentPlayer].hand.get(cardId);
 
-    if (this.numberToDeflect && !card?.name.includes("plus")) return;
-
-    // taki semi-tymczasowy warunek
-    if (
-      card?.canYouPlayMe(this.cardOnTop) ||
-      (card?.name.includes("plus") &&
-        this.numberToDeflect &&
-        this.cardPoolFromThatTurn < this.numberToDeflect)
-    ) {
-      this.players[this.currentPlayer].hand.delete(cardId);
-      callback({ succes: true, message: "card used succesfully" });
-      //to się dzieje już po czekach na to czy można zagrać kartę
-
-      this.currentCardColor = color;
-      this.createEffectOfCard(card);
-      this.cardOnTop = card;
-      io.to(this.key).emit("deckUpdate", this.cardOnTop);
-      this.actionsThisTurn++;
-    } else {
+    if (!this.canYouPlayACard(socket, card) || !card) {
       callback({ succes: false, message: "card using error" });
+      return;
     }
+    this.players[this.currentPlayer].hand.delete(cardId);
+    callback({ succes: true, message: "card used succesfully" });
+    //to się dzieje już po czekach na to czy można zagrać kartę
+
+    this.currentCardColor = color;
+    this.createEffectOfCard(card);
+    this.cardOnTop = card;
+    io.to(this.key).emit("deckUpdate", this.cardOnTop);
+    this.actionsThisTurn++;
   }
 
   createEffectOfCard(card: Card) {
@@ -196,18 +191,18 @@ export class Game {
   }
 
   sendPlayersHand(socket: Socket) {
-    if (this.isDoingThisLegal(socket)) {
-      let p = this.players[this.currentPlayer];
-      const hand = [...p.hand.values()];
-      p.socket.emit("myHand", {
-        succes: true,
-        message: "Succesfully got hands of player",
-        cards: hand,
-      });
-    }
+    if (!this.isDoingThisLegal(socket)) return;
+    let p = this.players[this.currentPlayer];
+    const hand = [...p.hand.values()];
+    p.socket.emit("myHand", {
+      succes: true,
+      message: "Succesfully got hands of player",
+      cards: hand,
+    });
   }
 
   giveStartingCards(socket: Socket) {
+    if (this.players[this.hostIndex].socket !== socket) return;
     for (let pl of this.players) {
       if (pl.hand.size > 0) return;
     }
@@ -224,24 +219,16 @@ export class Game {
   }
 
   sendAllPlayersHand(socket: Socket) {
-    console.log(
-      this.players[this.hostIndex].socket.id,
-      this.players[1].socket.id,
-      socket.id,
-    );
-    if (
-      this.isGameStarted /*&& this.players[this.hostIndex].socket === socket*/
-    ) {
-      for (let p of this.players) {
-        console.log("wysyłam karty do każdego gracza");
-        const hand = [...p.hand.values()];
-        console.log("to się dzieje");
-        p.socket.emit("myHand", {
-          succes: true,
-          message: "Succesfully got hands of players",
-          cards: hand,
-        });
-      }
+    if (!this.isGameStarted) return;
+    for (let p of this.players) {
+      console.log("wysyłam karty do każdego gracza");
+      const hand = [...p.hand.values()];
+      console.log("to się dzieje");
+      p.socket.emit("myHand", {
+        succes: true,
+        message: "Succesfully got hands of players",
+        cards: hand,
+      });
     }
   }
 

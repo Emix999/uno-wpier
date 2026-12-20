@@ -155,8 +155,6 @@ deck.push(new ChangeColor());
 
 deck.push(new PlusFour());
 deck.push(new PlusFour());
-deck.push(new PlusFour());
-deck.push(new PlusFour());
 
 deck.push(new PlusTwo("yellow"));
 deck.push(new PlusTwo("blue"));
