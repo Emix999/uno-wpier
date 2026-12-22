@@ -75,7 +75,7 @@ export class Game {
     if (!this.isDoingThisLegal(socket) || !this.isActionCount()) return;
     if (this.cardPool && !this.cardPoolFromThisTurn) {
       // jeśli lecą plusy w gracza to nie może od tego tak łatwo uciec
-      this.givePlusesPenalty(socket);
+      this.endTurn(socket);
       return;
     }
     if (this.cardPoolFromThisTurn < this.numberToDeflect) {
@@ -83,9 +83,7 @@ export class Game {
       return;
     }
     if (this.numberStops) {
-      this.giveStopsPenalty();
-      this.players[this.currentPlayer].numberStops--;
-      this.endTurn(socket);
+      this.giveStopsPenalty(socket);
       return;
     }
 
@@ -112,9 +110,7 @@ export class Game {
       return;
     }
     if (this.numberStops && !this.numberStopsFromThisTurn) {
-      this.giveStopsPenalty();
-      this.players[this.currentPlayer].numberStops--;
-      this.endTurn(socket);
+      this.giveStopsPenalty(socket);
       return;
     }
 
@@ -138,9 +134,14 @@ export class Game {
     this.numberStopsFromThisTurn = 0;
 
     //tutaj jest początek tury następnego gracza
-    if (!this.isItPossibleToDefend())
+    if (!this.isItPossibleToDefend()) {
       this.givePlusesPenalty(this.players[this.currentPlayer].socket);
-    if (!this.isItPossibleToDefendAgainstStops()) this.giveStopsPenalty();
+      return;
+    }
+    if (!this.isItPossibleToDefendAgainstStops()) {
+      this.giveStopsPenalty(socket);
+      return;
+    }
     if (this.players[this.currentPlayer].numberStops) {
       this.players[this.currentPlayer].numberStops--;
       this.endTurn(this.players[this.currentPlayer].socket);
@@ -234,12 +235,14 @@ export class Game {
     this.sendPlayersHand(socket);
     this.cardPool = 0;
     this.numberToDeflect = 0;
+    this.endTurn(socket);
   }
 
-  giveStopsPenalty() {
+  giveStopsPenalty(socket: Socket) {
     console.log("kara");
-    this.players[this.currentPlayer].numberStops += this.numberStops;
+    this.players[this.currentPlayer].numberStops += this.numberStops - 1;
     this.numberStops = 0;
+    this.endTurn(socket);
   }
 
   sendPlayersHand(socket: Socket) {
