@@ -30,6 +30,7 @@ export class Game {
   numberStopsFromThisTurn: number;
   changeDirection: boolean;
   direction: 1 | -1;
+  areStartingHandsGiven: boolean;
 
   constructor(key: string, player1: Player) {
     this.key = key;
@@ -50,6 +51,7 @@ export class Game {
     this.numberStopsFromThisTurn = 0;
     this.changeDirection = false;
     this.direction = 1;
+    this.areStartingHandsGiven = false;
   }
   addPlayer(player: Player) {
     this.players.push(player);
@@ -275,8 +277,21 @@ export class Game {
     });
   }
 
+  sendPlayersHandOnGameStart(socket: Socket) {
+    for (const p of this.players) {
+      if (p.socket === socket) {
+        const hand = [...p.hand.values()];
+        p.socket.emit("myHand", {
+          succes: true,
+          message: "Succesfully got hands of player",
+          cards: hand,
+        });
+        return;
+      }
+    }
+  }
+
   giveStartingCards(socket: Socket) {
-    if (this.players[this.hostIndex].socket !== socket) return;
     for (let pl of this.players) {
       if (pl.hand.size > 0) return;
     }
@@ -291,22 +306,29 @@ export class Game {
     }
 
     console.log("ustawiłem wszystkim graczom karty");
-    this.sendAllPlayersHand();
+    this.sendPlayersHandOnGameStart(socket);
   }
 
-  sendAllPlayersHand() {
-    if (!this.isGameStarted) return;
-    for (let p of this.players) {
-      console.log("wysyłam karty do każdego gracza");
-      const hand = [...p.hand.values()];
-      console.log("to się dzieje");
-      p.socket.emit("myHand", {
-        succes: true,
-        message: "Succesfully got hands of players",
-        cards: hand,
-      });
-    }
+  handleGivingCardsOnGameStart(socket: Socket) {
+    if (!this.areStartingHandsGiven) {
+      this.giveStartingCards(socket);
+      this.areStartingHandsGiven = true;
+    } else this.sendPlayersHandOnGameStart(socket);
   }
+
+  // sendAllPlayersHand() {
+  //   if (!this.isGameStarted) return;
+  //   for (let p of this.players) {
+  //     console.log("wysyłam karty do każdego gracza");
+  //     const hand = [...p.hand.values()];
+  //     console.log("to się dzieje");
+  //     p.socket.emit("myHand", {
+  //       succes: true,
+  //       message: "Succesfully got hands of players",
+  //       cards: hand,
+  //     });
+  //   }
+  // }
 
   startGame(socket: Socket) {
     if (this.players[this.hostIndex].socket.id === socket.id) {

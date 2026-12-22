@@ -46,7 +46,7 @@ io.on("connection", (socket) => {
   );
 
   socket.on("getHand", (key) => {
-    activeGames.get(key)?.giveStartingCards(socket);
+    activeGames.get(key)?.handleGivingCardsOnGameStart(socket);
     console.log("wiem że chchesz ją dostać");
   });
 
