@@ -134,17 +134,12 @@ export class Game {
     this.actionsThisTurn = 0;
     this.numberToDeflect = this.cardPoolFromThisTurn;
     this.cardPoolFromThisTurn = 0;
-    console.log(
-      "stopy tej tury:",
-      this.numberStopsFromThisTurn,
-      this.numberStops,
-      this.numberStops + this.numberStopsFromThisTurn,
-    );
     this.numberStops += this.numberStopsFromThisTurn;
     this.numberStopsFromThisTurn = 0;
 
     //tutaj jest początek tury następnego gracza
-    if (!this.isItPossibleToDefend()) this.givePlusesPenalty(socket);
+    if (!this.isItPossibleToDefend())
+      this.givePlusesPenalty(this.players[this.currentPlayer].socket);
     if (!this.isItPossibleToDefendAgainstStops()) this.giveStopsPenalty();
     if (this.players[this.currentPlayer].numberStops) {
       this.players[this.currentPlayer].numberStops--;
@@ -228,6 +223,7 @@ export class Game {
   }
 
   givePlusesPenalty(socket: Socket) {
+    console.log("kaar");
     let p = this.players[this.currentPlayer];
     for (let i = 0; i < this.cardPool; i++) {
       let card = this.gameDeck[this.gameDeck.length - 1];
@@ -247,6 +243,7 @@ export class Game {
   }
 
   sendPlayersHand(socket: Socket) {
+    console.log(this.isDoingThisLegal(socket));
     if (!this.isDoingThisLegal(socket)) return;
     let p = this.players[this.currentPlayer];
     const hand = [...p.hand.values()];
@@ -271,6 +268,7 @@ export class Game {
         p.hand.set(card.id, card);
       }
     }
+
     console.log("ustawiłem wszystkim graczom karty");
     this.sendAllPlayersHand();
   }
