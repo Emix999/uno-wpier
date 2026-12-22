@@ -179,3 +179,8 @@ deck.push(new Skip("yellow"));
 deck.push(new Skip("yellow"));
 deck.push(new Skip("blue"));
 deck.push(new Skip("blue"));
+
+deck.push(new Reverse("yellow"));
+deck.push(new Reverse("yellow"));
+deck.push(new Reverse("blue"));
+deck.push(new Reverse("blue"));

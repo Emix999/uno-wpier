@@ -28,6 +28,8 @@ export class Game {
   numberToDeflect: number;
   numberStops: number;
   numberStopsFromThisTurn: number;
+  changeDirection: boolean;
+  direction: 1 | -1;
 
   constructor(key: string, player1: Player) {
     this.key = key;
@@ -46,6 +48,8 @@ export class Game {
     this.numberToDeflect = 0;
     this.numberStops = 0;
     this.numberStopsFromThisTurn = 0;
+    this.changeDirection = false;
+    this.direction = 1;
   }
   addPlayer(player: Player) {
     this.players.push(player);
@@ -119,8 +123,22 @@ export class Game {
       this.endGame(socket);
       return;
     }
-    if (this.players.length - 1 == this.currentPlayer) this.currentPlayer = 0;
-    else this.currentPlayer++;
+
+    // fajne rzeczy związane z zmianą kierunku :)
+    if (this.changeDirection) this.direction = this.direction === 1 ? -1 : 1;
+    if (!(this.changeDirection && this.players.length === 2)) {
+      if (this.direction === 1) {
+        if (this.players.length - 1 == this.currentPlayer)
+          this.currentPlayer = 0;
+        else this.currentPlayer++;
+      } else {
+        if (0 == this.currentPlayer)
+          this.currentPlayer = this.players.length - 1;
+        else this.currentPlayer--;
+      }
+    }
+    this.changeDirection = false;
+
     io.to(this.key).emit("turnEnded", {
       succes: true,
       message: "turn ended",

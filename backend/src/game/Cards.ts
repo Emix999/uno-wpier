@@ -100,6 +100,10 @@ export class Skip extends ColoredCard {
 export class Reverse extends ColoredCard {
   symbol = "-><-";
   name = "reverse";
+
+  PlayMe(game: Game): void {
+    game.changeDirection = !game.changeDirection;
+  }
 }
 
 export class PlusFour extends BlackCard {
