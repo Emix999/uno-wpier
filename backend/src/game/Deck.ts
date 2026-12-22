@@ -174,3 +174,8 @@ deck.push(new Nine("yellow"));
 deck.push(new Nine("blue"));
 deck.push(new Zero("yellow"));
 deck.push(new Zero("blue"));
+
+deck.push(new Skip("yellow"));
+deck.push(new Skip("yellow"));
+deck.push(new Skip("blue"));
+deck.push(new Skip("blue"));

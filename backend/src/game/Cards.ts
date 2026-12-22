@@ -85,12 +85,17 @@ export class PlusTwo extends ColoredCard {
 
   PlayMe(game: Game) {
     game.cardPool += this.numberCards;
-    game.cardPoolFromThatTurn += this.numberCards;
+    game.cardPoolFromThisTurn += this.numberCards;
   }
 }
 export class Skip extends ColoredCard {
   symbol = "(/)";
   name = "skip";
+  numberStops = 1;
+
+  PlayMe(game: Game): void {
+    game.numberStopsFromThisTurn += this.numberStops;
+  }
 }
 export class Reverse extends ColoredCard {
   symbol = "-><-";
@@ -105,7 +110,7 @@ export class PlusFour extends BlackCard {
   PlayMe(game: Game) {
     this.color = game.currentCardColor;
     game.cardPool += this.numberCards;
-    game.cardPoolFromThatTurn += this.numberCards;
+    game.cardPoolFromThisTurn += this.numberCards;
   }
 }
 export class ChangeColor extends BlackCard {

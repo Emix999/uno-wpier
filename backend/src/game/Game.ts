@@ -24,8 +24,10 @@ export class Game {
   hostIndex: number;
   currentCardColor: Color;
   cardPool: number;
-  cardPoolFromThatTurn: number;
+  cardPoolFromThisTurn: number;
   numberToDeflect: number;
+  numberStops: number;
+  numberStopsFromThisTurn: number;
 
   constructor(key: string, player1: Player) {
     this.key = key;
@@ -34,14 +36,16 @@ export class Game {
     this.gameDeck = [...deck];
     this.isGameStarted = false;
     this.cardOnTop = this.gameDeck[this.gameDeck.length - 1];
-    this.gameDeck.pop();
+    // this.gameDeck.pop(); // po co to?
     this.actionsThisTurn = 0;
     this.numberOfStartingCards = 7;
     this.hostIndex = 0;
     this.currentCardColor = this.cardOnTop.color;
     this.cardPool = 0;
-    this.cardPoolFromThatTurn = 0;
+    this.cardPoolFromThisTurn = 0;
     this.numberToDeflect = 0;
+    this.numberStops = 0;
+    this.numberStopsFromThisTurn = 0;
   }
   addPlayer(player: Player) {
     this.players.push(player);
@@ -68,16 +72,20 @@ export class Game {
   }
 
   takeCard(socket: Socket, callback: (response: ResponseTakeCard) => void) {
-    if (!this.isDoingThisLegal(socket) || !this.isActionCount()) {
-      return;
-    }
-    if (this.cardPool && !this.cardPoolFromThatTurn) {
+    if (!this.isDoingThisLegal(socket) || !this.isActionCount()) return;
+    if (this.cardPool && !this.cardPoolFromThisTurn) {
       // jeśli lecą plusy w gracza to nie może od tego tak łatwo uciec
       this.givePlusesPenalty(socket);
       return;
     }
-    if (this.cardPoolFromThatTurn < this.numberToDeflect) {
+    if (this.cardPoolFromThisTurn < this.numberToDeflect) {
       console.log("nie można tak, konwencja genewska tego zakazuje");
+      return;
+    }
+    if (this.numberStops) {
+      this.giveStopsPenalty();
+      this.players[this.currentPlayer].numberStops--;
+      this.endTurn(socket);
       return;
     }
 
@@ -93,17 +101,20 @@ export class Game {
   }
 
   endTurn(socket: Socket) {
-    console.log(this.isDoingThisLegal(socket), socket.id);
-    if (!this.isDoingThisLegal(socket)) {
-      return;
-    }
-    if (this.cardPool && !this.cardPoolFromThatTurn) {
+    if (!this.isDoingThisLegal(socket)) return;
+    if (this.cardPool && !this.cardPoolFromThisTurn) {
       // jeśli lecą plusy w gracza to nie może od tego tak łatwo uciec
       this.givePlusesPenalty(socket);
       return;
     }
-    if (this.cardPoolFromThatTurn < this.numberToDeflect) {
+    if (this.cardPoolFromThisTurn < this.numberToDeflect) {
       console.log("nie można tak, konwencja genewska tego zakazuje");
+      return;
+    }
+    if (this.numberStops && !this.numberStopsFromThisTurn) {
+      this.giveStopsPenalty();
+      this.players[this.currentPlayer].numberStops--;
+      this.endTurn(socket);
       return;
     }
 
@@ -121,11 +132,24 @@ export class Game {
       name: this.players[this.currentPlayer].name,
     });
     this.actionsThisTurn = 0;
-    this.numberToDeflect = this.cardPoolFromThatTurn;
-    this.cardPoolFromThatTurn = 0;
+    this.numberToDeflect = this.cardPoolFromThisTurn;
+    this.cardPoolFromThisTurn = 0;
+    console.log(
+      "stopy tej tury:",
+      this.numberStopsFromThisTurn,
+      this.numberStops,
+      this.numberStops + this.numberStopsFromThisTurn,
+    );
+    this.numberStops += this.numberStopsFromThisTurn;
+    this.numberStopsFromThisTurn = 0;
 
     //tutaj jest początek tury następnego gracza
     if (!this.isItPossibleToDefend()) this.givePlusesPenalty(socket);
+    if (!this.isItPossibleToDefendAgainstStops()) this.giveStopsPenalty();
+    if (this.players[this.currentPlayer].numberStops) {
+      this.players[this.currentPlayer].numberStops--;
+      this.endTurn(this.players[this.currentPlayer].socket);
+    }
   }
 
   endGame(socket: Socket) {
@@ -136,10 +160,29 @@ export class Game {
   }
 
   canYouPlayACard(socket: Socket, card: Card | undefined) {
-    return this.isDoingThisLegal(socket) && !this.numberToDeflect
-      ? (card?.color === "black" || card?.color === this.currentCardColor) &&
-          this.isActionCount()
-      : card?.numberCards && this.cardPoolFromThatTurn < this.numberToDeflect;
+    const result =
+      this.isDoingThisLegal(socket) && !this.numberToDeflect
+        ? !this.numberStops
+          ? (card?.color === "black" ||
+              card?.color === this.currentCardColor ||
+              card?.symbol === this.cardOnTop.symbol) &&
+            this.isActionCount()
+          : card?.numberStops && this.isActionCount()
+        : card?.numberCards && this.cardPoolFromThisTurn < this.numberToDeflect;
+
+    // console.log(card);
+    // if (!this.isDoingThisLegal(socket)) console.log("nielegalność");
+    // if (this.numberStops) {
+    //   if (!card?.numberStops) console.log("nieskip");
+    //   if (!this.isActionCount()) console.log("za dużo podczas nieskipu");
+    // } else if (!this.numberToDeflect) {
+    //   if (card?.color !== "black") console.log("nieczarny");
+    //   if (card?.color !== this.currentCardColor) console.log("zły kolor");
+    //   if (card?.symbol !== this.cardOnTop.symbol) console.log("zły symbol");
+    //   if (!this.isActionCount()) console.log("za dużo kart");
+    // }
+
+    return result;
   }
 
   useCard(
@@ -177,17 +220,30 @@ export class Game {
     return sumOfPluses >= this.numberToDeflect;
   }
 
+  isItPossibleToDefendAgainstStops() {
+    for (const card of this.players[this.currentPlayer].hand.values()) {
+      if (card.numberStops) return true;
+    }
+    return !this.numberStops;
+  }
+
   givePlusesPenalty(socket: Socket) {
+    let p = this.players[this.currentPlayer];
     for (let i = 0; i < this.cardPool; i++) {
-      let p = this.players[this.currentPlayer];
       let card = this.gameDeck[this.gameDeck.length - 1];
       this.gameDeck.pop();
       p.hand.set(card.id, card);
     }
+    p.numberStops += 1;
     this.sendPlayersHand(socket);
     this.cardPool = 0;
     this.numberToDeflect = 0;
-    this.endTurn(socket);
+  }
+
+  giveStopsPenalty() {
+    console.log("kara");
+    this.players[this.currentPlayer].numberStops += this.numberStops;
+    this.numberStops = 0;
   }
 
   sendPlayersHand(socket: Socket) {
@@ -207,6 +263,7 @@ export class Game {
       if (pl.hand.size > 0) return;
     }
     console.log("usytawię karty dla graczy");
+    // losowanie kart
     for (let i = 0; i < this.numberOfStartingCards; i++) {
       for (let p of this.players) {
         let card = this.gameDeck[this.gameDeck.length - 1];
@@ -215,10 +272,10 @@ export class Game {
       }
     }
     console.log("ustawiłem wszystkim graczom karty");
-    this.sendAllPlayersHand(socket);
+    this.sendAllPlayersHand();
   }
 
-  sendAllPlayersHand(socket: Socket) {
+  sendAllPlayersHand() {
     if (!this.isGameStarted) return;
     for (let p of this.players) {
       console.log("wysyłam karty do każdego gracza");
