@@ -19,7 +19,7 @@ export class Game {
   gameDeck: Card[];
   isGameStarted: boolean;
   cardOnTop: Card;
-  actionsThisTurn: number;
+  // actionsThisTurn: number;
   numberOfStartingCards: number;
   hostIndex: number;
   currentCardColor: Color;
@@ -31,6 +31,8 @@ export class Game {
   changeDirection: boolean;
   direction: 1 | -1;
   areStartingHandsGiven: boolean;
+  canPlayerTakeCard: boolean;
+  wasThe1stCardPlayed: boolean;
 
   constructor(key: string, player1: Player) {
     this.key = key;
@@ -39,8 +41,8 @@ export class Game {
     this.gameDeck = [...deck];
     this.isGameStarted = false;
     this.cardOnTop = this.gameDeck[this.gameDeck.length - 1];
-    // this.gameDeck.pop(); // po co to?
-    this.actionsThisTurn = 0;
+    // this.gameDeck.pop(); // po co to? a dobra już wiem, ale gdzieś jest jeszcze taki pop przez co w karty są usuwane
+    // this.actionsThisTurn = 0;
     this.numberOfStartingCards = 7;
     this.hostIndex = 0;
     this.currentCardColor = this.cardOnTop.color;
@@ -52,6 +54,8 @@ export class Game {
     this.changeDirection = false;
     this.direction = 1;
     this.areStartingHandsGiven = false;
+    this.canPlayerTakeCard = true;
+    this.wasThe1stCardPlayed = false;
   }
   addPlayer(player: Player) {
     this.players.push(player);
@@ -66,9 +70,9 @@ export class Game {
     return list;
   }
 
-  isActionCount() {
-    return this.actionsThisTurn < 1;
-  }
+  // isActionCount() {
+  //   return this.actionsThisTurn < 1;
+  // }
 
   isDoingThisLegal(socket: Socket) {
     return (
@@ -78,7 +82,7 @@ export class Game {
   }
 
   takeCard(socket: Socket, callback: (response: ResponseTakeCard) => void) {
-    if (!this.isDoingThisLegal(socket) || !this.isActionCount()) return;
+    if (!this.isDoingThisLegal(socket) || !this.canPlayerTakeCard) return;
     if (this.cardPool && !this.cardPoolFromThisTurn) {
       // jeśli lecą plusy w gracza to nie może od tego tak łatwo uciec
       this.endTurn(socket);
@@ -101,10 +105,11 @@ export class Game {
       message: "card teaken succesfully",
       card: card,
     });
-    this.actionsThisTurn++;
+    this.canPlayerTakeCard = false;
   }
 
   endTurn(socket: Socket) {
+    console.log(socket.id);
     if (!this.isDoingThisLegal(socket)) return;
     if (this.cardPool && !this.cardPoolFromThisTurn) {
       // jeśli lecą plusy w gracza to nie może od tego tak łatwo uciec
@@ -147,11 +152,13 @@ export class Game {
       id: this.currentPlayer,
       name: this.players[this.currentPlayer].name,
     });
-    this.actionsThisTurn = 0;
+    // this.actionsThisTurn = 0;
     this.numberToDeflect = this.cardPoolFromThisTurn;
     this.cardPoolFromThisTurn = 0;
     this.numberStops += this.numberStopsFromThisTurn;
     this.numberStopsFromThisTurn = 0;
+    this.canPlayerTakeCard = true;
+    this.wasThe1stCardPlayed = false;
 
     //tutaj jest początek tury następnego gracza
     if (!this.isItPossibleToDefend()) {
@@ -159,7 +166,7 @@ export class Game {
       return;
     }
     if (!this.isItPossibleToDefendAgainstStops()) {
-      this.giveStopsPenalty(socket);
+      this.giveStopsPenalty(this.players[this.currentPlayer].socket);
       return;
     }
     if (this.players[this.currentPlayer].numberStops) {
@@ -176,15 +183,20 @@ export class Game {
   }
 
   canYouPlayACard(socket: Socket, card: Card | undefined) {
+    // jak wiadomo można zmienić ternarny operator w tym przypadku na zwykłe operacje logiczne ale wydaje mi się że mogłoby to juś być trochę zbyt nieczytelne
+    // i oczywiście prettier wstawia nawiasy tam gdzie nie powinny być ale kod i tak działa dobrze... więc się nie dziw jeśli nie rozumiesz jednych nawiasów
     const result =
-      this.isDoingThisLegal(socket) && !this.numberToDeflect
-        ? !this.numberStops
-          ? (card?.color === "black" ||
-              card?.color === this.currentCardColor ||
-              card?.symbol === this.cardOnTop.symbol) &&
-            this.isActionCount()
-          : card?.numberStops && this.isActionCount()
-        : card?.numberCards && this.cardPoolFromThisTurn < this.numberToDeflect;
+      (this.isDoingThisLegal(socket) &&
+        (!this.numberToDeflect
+          ? !this.numberStops
+            ? (card?.color === "black" ||
+                card?.color === this.currentCardColor ||
+                card?.symbol === this.cardOnTop.symbol) &&
+              !this.wasThe1stCardPlayed
+            : card?.numberStops && !this.wasThe1stCardPlayed
+          : card?.numberCards &&
+            this.cardPoolFromThisTurn < this.numberToDeflect)) ||
+      card?.symbol === this.cardOnTop.symbol;
 
     // console.log(card);
     // if (!this.isDoingThisLegal(socket)) console.log("nielegalność");
@@ -215,13 +227,14 @@ export class Game {
     }
     this.players[this.currentPlayer].hand.delete(cardId);
     callback({ succes: true, message: "card used succesfully" });
-    //to się dzieje już po czekach na to czy można zagrać kartę
 
+    //to się dzieje już po czekach na to czy można zagrać kartę
     this.currentCardColor = color;
     this.createEffectOfCard(card);
     this.cardOnTop = card;
     io.to(this.key).emit("deckUpdate", this.cardOnTop);
-    this.actionsThisTurn++;
+    this.wasThe1stCardPlayed = true;
+    this.canPlayerTakeCard = false;
   }
 
   createEffectOfCard(card: Card) {
@@ -251,7 +264,6 @@ export class Game {
       this.gameDeck.pop();
       p.hand.set(card.id, card);
     }
-    p.numberStops += 1;
     this.sendPlayersHand(socket);
     this.cardPool = 0;
     this.numberToDeflect = 0;
