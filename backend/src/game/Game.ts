@@ -33,6 +33,7 @@ export class Game {
   areStartingHandsGiven: boolean;
   canPlayerTakeCard: boolean;
   wasThe1stCardPlayed: boolean;
+  discardPile: Card[];
 
   constructor(key: string, player1: Player) {
     this.key = key;
@@ -56,6 +57,7 @@ export class Game {
     this.areStartingHandsGiven = false;
     this.canPlayerTakeCard = true;
     this.wasThe1stCardPlayed = false;
+    this.discardPile = [];
   }
   addPlayer(player: Player) {
     this.players.push(player);
@@ -81,6 +83,19 @@ export class Game {
     );
   }
 
+  drawCard(player: Player, amount: number = 1) {
+    for (let i = 0; i < amount; i++) {
+      if (!this.gameDeck.length) {
+        this.gameDeck = this.discardPile;
+        this.discardPile = [];
+        this.shuffleDeck();
+      }
+      const card = this.gameDeck[this.gameDeck.length - 1];
+      this.gameDeck.pop();
+      player.hand.set(card.id, card);
+    }
+  }
+
   takeCard(socket: Socket, callback: (response: ResponseTakeCard) => void) {
     if (!this.isDoingThisLegal(socket) || !this.canPlayerTakeCard) return;
     if (this.cardPool && !this.cardPoolFromThisTurn) {
@@ -97,7 +112,13 @@ export class Game {
       return;
     }
 
-    let card = this.gameDeck[this.gameDeck.length - 1];
+    // jeśli ktoś się pyta dlaczego nie użyłem metody drawCard, bo typescript jest głupi
+    if (!this.gameDeck) {
+      this.gameDeck = this.discardPile;
+      this.discardPile = [];
+      this.shuffleDeck();
+    }
+    const card = this.gameDeck[this.gameDeck.length - 1];
     this.gameDeck.pop();
     this.players[this.currentPlayer].hand.set(card.id, card);
     callback({
@@ -229,6 +250,7 @@ export class Game {
     callback({ succes: true, message: "card used succesfully" });
 
     //to się dzieje już po czekach na to czy można zagrać kartę
+    this.discardPile.push(this.cardOnTop);
     this.currentCardColor = color;
     this.createEffectOfCard(card);
     this.cardOnTop = card;
@@ -259,11 +281,7 @@ export class Game {
   givePlusesPenalty(socket: Socket) {
     console.log("kaar");
     let p = this.players[this.currentPlayer];
-    for (let i = 0; i < this.cardPool; i++) {
-      let card = this.gameDeck[this.gameDeck.length - 1];
-      this.gameDeck.pop();
-      p.hand.set(card.id, card);
-    }
+    this.drawCard(p, this.cardPool);
     this.sendPlayersHand(socket);
     this.cardPool = 0;
     this.numberToDeflect = 0;
